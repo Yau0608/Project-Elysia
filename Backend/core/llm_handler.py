@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 import colorsys
+import time
 from config import OPENAI_COMPAT_API_KEY, OPENAI_COMPAT_BASE_URL, OPENAI_COMPAT_MODEL
 
 # Add the task directory to the path
@@ -82,10 +83,17 @@ class LLMHandler:
                 "response_format": {"type": "json_object"}
             }
 
+            request_started_at = time.perf_counter()
             response = requests.post(url, headers=headers, json=payload, timeout=90)
+            print(f"LLM attempt 1 -> {response.status_code} in {time.perf_counter() - request_started_at:.2f}s")
+
             if response.status_code >= 400:
+                # This retry silently doubles the LLM stage, so make it visible.
+                print("LLM rejected response_format; retrying without it.")
                 payload.pop("response_format", None)
+                request_started_at = time.perf_counter()
                 response = requests.post(url, headers=headers, json=payload, timeout=90)
+                print(f"LLM attempt 2 -> {response.status_code} in {time.perf_counter() - request_started_at:.2f}s")
 
             if response.status_code >= 400:
                 try:

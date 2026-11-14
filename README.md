@@ -5,28 +5,40 @@
   </video>
 </div>
 
-A real-time, voice-controlled AI character engine built in Python and Unity. This project integrates an OpenAI-compatible cloud LLM endpoint with local, high-performance STT/TTS systems to create a foundation for truly interactive and emotionally intelligent digital agents.
+A real-time AI character engine for Unity: speak into your microphone and a rendered persona answers in a cloned voice, with lip-sync and expressions, streaming end to end.
 
 ---
 
-## About The Project
+## What It Is
 
-Project Elysia is the first step towards creating a truly interactive and emotionally intelligent digital character. Inspired by the dream of creating immersive virtual worlds, this project focuses on building the core "brain" and "voice" of an AI persona, rendered and controlled in real-time within the Unity game engine.
+Project Elysia builds the core "brain", "voice", and "body" of an AI persona:
 
-The system is designed to be a modular platform. While this version uses an OpenAI-compatible cloud LLM endpoint for conversational quality and flexibility, the architecture can easily be adapted to use local models for offline use. The current setup supports multiple TTS voice presets, including `elysia` and several `cyrene_*` profiles, with runtime switching through shared project config.
+- **Brain:** an OpenAI-compatible LLM endpoint driven by a structured character card and JSON-mode responses.
+- **Voice:** a local **GPT-SoVITS** server that clones a custom-trained voice and streams PCM audio back in real time.
+- **Body:** a Unity client that records microphone input, drives lip-sync, facial expressions, and gestures, and plays the streamed audio.
 
-This project was a deep dive into the practical challenges of building an end-to-end AI application, from setting up a professional development environment with GPU acceleration to engineering a consistent and believable character persona through advanced prompt engineering and structured data formats.
+The system is modular. The current version uses a cloud LLM endpoint for conversational quality, but the architecture can be adapted to local models for fully offline use. Multiple TTS voice presets (including `elysia` and several `cyrene_*` profiles) can be switched at runtime through shared project config.
 
-## Core Features
+## Tech Stack
 
-*   **Real-time Voice Interaction:** A full pipeline from microphone input in Unity to a real-time, lip-synced voice response from the character.
-*   **Advanced AI Persona:** Uses an OpenAI-compatible LLM endpoint with a rich, structured character card (W++ format) and JSON-mode style responses for consistent, high-quality, in-character dialogue.
-*   **High-Quality Voice Cloning (TTS):** Integrates with a local **GPT-SoVITS** `api_v2.py` server and project-managed voice presets to generate expressive, human-like speech from custom-trained voice models.
-*   **Config-Driven Voice Presets:** Shared TTS behavior now lives in `Backend/core/config.py`, including active voice selection, reference audio, prompt text, language settings, and GPT/SoVITS weight paths.
-*   **High-Performance Speech-to-Text (STT):** Uses the `faster-whisper` library for fast and accurate transcription of user audio sent from Unity.
-*   **Modular Architecture:** Built with a clean Python backend and a Unity frontend.
-    *   **Python:** Object-Oriented design with separate handlers for the LLM, STT, and TTS. A WebSocket server (`elysia_server.py`) manages the real-time communication.
-    *   **Unity (C#):** A component-based system with separate controllers for expressions, gestures, and UI management, allowing for easy expansion.
+| Layer | Technology |
+| --- | --- |
+| Frontend / Rendering | Unity (C#), UniVRM (VRM avatar), uLipSync, TextMesh Pro |
+| Backend / Orchestration | Python 3.9+, `asyncio`, `websockets` |
+| LLM | OpenAI-compatible endpoint (configurable base URL / model) |
+| Speech-to-Text | `faster-whisper` (GPU-accelerated via CUDA) |
+| Text-to-Speech | GPT-SoVITS (`api_v2.py` HTTP server), streaming PCM |
+| Config / Secrets | `.env` + `Backend/core/config.py` |
+| Deployment (planned) | Docker Compose, Nginx/Caddy, Cloudflare Tunnel, systemd |
+
+## Engineering Highlights
+
+- **Real-time streaming protocol:** the backend emits `tts_stream_start` / `tts_stream_chunk` / `tts_stream_end` events with audio metadata, so Unity can start playback and lip-sync before the full response is generated.
+- **Latency attribution:** a `TurnTimer` tracks each pipeline stage (STT, LLM, TTS prep, TTS time-to-first-byte, TTS stream) and emits a per-turn latency report, making end-to-end performance measurable rather than guessed.
+- **Persona engineering:** a structured JSON character card plus JSON-mode responses keep dialogue, expressions, and gestures consistent and in-character.
+- **Config-driven voice presets:** voice selection, reference audio, prompt text, language, and GPT/SoVITS weight paths all live in `Backend/core/config.py`, supporting runtime switching without restarting the backend.
+- **Clean separation of concerns:** dedicated Python handlers for STT, LLM, and TTS behind one WebSocket relay, and a component-based Unity client (separate controllers for expressions, gestures, blinking, movement, and audio).
+- **GPU-accelerated local inference:** STT and TTS run locally on the GPU, keeping per-turn cost low and the heavy models off any public surface.
 
 ## How It Works
 
@@ -45,10 +57,10 @@ To get a local copy up and running, follow these steps.
 
 ### Prerequisites
 
-*   **Python 3.9+** and a Conda environment.
+*   **Python 3.9+** (a virtual environment is recommended).
 *   **Unity Editor** (2022.x or newer).
 *   **Git** and **Git LFS** (for handling large model files).
-*   An **NVIDIA GPU** with CUDA Toolkit & cuDNN installed for STT acceleration.
+*   An **NVIDIA GPU** with CUDA Toolkit & cuDNN installed for STT/TTS acceleration.
 *   An API key and base URL for your OpenAI-compatible LLM provider.
 *   A running instance of the project-local **GPT-SoVITS `api_v2.py`** server with trained voice models available.
 
@@ -60,12 +72,12 @@ To get a local copy up and running, follow these steps.
     ```
 2.  Set up the Python environment using the provided `requirements.txt`:
     ```sh
-    conda create --name elysia python=3.9
-    conda activate elysia
+    python -m venv .venv
+    .\.venv\Scripts\activate
     pip install -r requirements.txt
     ```
 3.  Copy `.env.example` to `.env` and fill in your local LLM settings such as `OPENAI_COMPAT_API_KEY`, `OPENAI_COMPAT_BASE_URL`, and `OPENAI_COMPAT_MODEL`.
-4.  Review `Backend/core/config.py` for shared TTS settings such as `TTS_ACTIVE_VOICE` and `TTS_VOICE_PRESETS`. This file is tracked in git and now owns the shared voice/model configuration.
+4.  Review `Backend/core/config.py` for shared TTS settings such as `TTS_ACTIVE_VOICE` and `TTS_VOICE_PRESETS`. This file is tracked in git and owns the shared voice/model configuration.
 5.  Open the Unity project folder and configure the `ConnectionManager` component with the correct scene references.
 
 ### Running the Application
@@ -81,7 +93,9 @@ To get a local copy up and running, follow these steps.
 
 ## Deployment Blueprint
 
-If you want to move this project toward a public, production-minded self-hosted setup, see [docs/deployment-blueprint.md](file:///c:/Users/Yau/Documents/YauProject/Project-Elysia/docs/deployment-blueprint.md).
+If you want to move this project toward a public, production-minded self-hosted setup, see [docs/deployment-blueprint.md](docs/deployment-blueprint.md).
+
+> **Status:** this section describes the target architecture and is a plan, not the current setup. The main project is not containerized yet; the blueprint is being implemented in phases.
 
 The recommended low-cost deployment shape is:
 
@@ -90,15 +104,31 @@ The recommended low-cost deployment shape is:
 - Cloudflare Tunnel for free external access
 - Nginx or Caddy on the Pi as the reverse proxy layer
 
-## Future Development
+The blueprint separates the system into a **public gateway** (auth, rate limiting, static hosting, relay) and a **private GPU worker** (inference), so the heavy models are never directly exposed. It also outlines the security, reliability, and observability minimums expected of a production-shaped deployment, and the phased rollout plan to get there.
 
-The current version is a successful Minimum Viable Product (MVP). The next phase of development will focus on expanding the character's expressiveness and interactivity.
+## Vision
+
+Project Elysia is a personal long-term project: to build a digital companion that feels genuinely alive to talk to. The engineering behind it - real-time streaming, low-latency orchestration, GPU inference, and clean service boundaries - is what makes that conversation feel natural rather than mechanical.
+
+## Roadmap
+
+The current version is a successful Minimum Viable Product. The next phase splits into two tracks.
+
+**Product & Character**
 
 -   [ ] **Expand Expression & Gesture Library:** Create a wider range of facial expressions and body gestures in Unity and map them in the controllers.
--   [ ] **Implement Animation Intensity:** Refactor the animation controllers to use `float` parameters instead of `triggers`, allowing the LLM to control the *intensity* of expressions and gestures for more nuanced performances.
+-   [ ] **Animation Intensity:** Refactor the animation controllers to use `float` parameters instead of `triggers`, allowing the LLM to control the *intensity* of expressions and gestures for more nuanced performances.
+-   [ ] **Long-term:** Grow Elysia toward a genuinely believable, persistent companion character.
+
+**Platform & Deployment**
+
+-   [ ] **Configurable endpoint:** Replace the hardcoded `ws://localhost:8765` in the Unity client with a configurable, environment-aware WebSocket URL (supporting `wss://`).
+-   [ ] **Containerization:** Package the backend with Docker / Docker Compose for reproducible setup (replacing the current Conda-style local environment).
+-   [ ] **Service split:** Separate the public gateway from the private GPU inference worker, per the deployment blueprint.
+-   [ ] **Public beta:** Expose the system through Cloudflare Tunnel with auth, rate limiting, and health checks.
+-   [ ] **Observability:** Structured request logs, request IDs, and latency dashboards.
 -   [ ] **(Experimental) MCP Integration:** Investigate migrating the communication layer to the Model Context Protocol (MCP) for deeper, stateful integration with the Unity client.
 
-## Known Issues & Fixes
+## License
 
-Bug: Cyrene is invisible on Android. Fix: MMD shaders break on Vulkan. Go to Player Settings -> Android -> Remove Vulkan and use OpenGLES3.
----
+Released under the [MIT License](LICENSE).
