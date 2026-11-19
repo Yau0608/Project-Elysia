@@ -1,24 +1,79 @@
+# ==========================================
+# 1. Unity Third-Party Packages & Vendor SDKs (最大食 Token 元兇!)
+# ==========================================
+Frontend/Packages/
+Frontend/Assets/uLipSync/
+Frontend/Assets/MMD4Mecanim/
+Frontend/Assets/Plugins/
+Frontend/Assets/TextMesh Pro/
+Frontend/Assets/VRM/
+Frontend/Assets/VRM10/
+Frontend/Assets/UniGLTF/
+Frontend/Assets/VRMShaders/
+Frontend/Assets/Cyrene/
+Frontend/Assets/Elysia/
+*.xml
+.env
+.dbg/
+.screenshots/
+
+# ==========================================
+# 2. Unity Build / Cache / IDE / Settings
+# ==========================================
+Frontend/Library/
+Frontend/Temp/
+Frontend/Obj/
+Frontend/Logs/
+Frontend/Build/
+Frontend/Builds/
+Frontend/UserSettings/
+Frontend/ProjectSettings/
+.vs/
+.idea/
+*.csproj
+*.sln
+
+# ==========================================
+# 3. Unity Scene, Prefab, Binary & 3D Assets
+# ==========================================
+*.meta
+*.unity
+*.prefab
+*.mat
 *.fbx
 *.asset
 *.anim
 *.pmx
-*.meta
 *.controller
-*.mat
 *.bytes
-
-# Unity Scenes, Prefabs, and Settings
-*.unity
-*.prefab
-*.mat
-*.meta
 *.guids
+*.vrm
+*.exr
+*.dds
+*.png
+*.jpg
+*.jpeg
+*.ttf
+*.otf
+*.shadergraph
 
-# Data & Model Logs
+# ==========================================
+# 4. Python Env, AI Weights, Audio & Data Logs
+# ==========================================
+__pycache__/
+.venv/
+venv/
+env/
+*.pyc
+*.ckpt
+*.pth
+*.safetensors
+*.onnx
+*.bin
+*.pt
+*.wav
+*.mp3
+*.lab
 *.csv
-*.xml
-
-# Sample/Vendor Assets (uLipSync, MMD4Mecanim)
-Frontend/Assets/uLipSync/
-Frontend/Assets/MMD4Mecanim/
-Frontend/Assets/Plugins/
+*.log
+repomix-output.xml

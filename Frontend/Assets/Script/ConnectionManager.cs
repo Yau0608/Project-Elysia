@@ -59,6 +59,23 @@ public class ElysiaStreamEvent
     public string audio_chunk_base64;
 }
 
+[System.Serializable]
+public class SetLlmMessage
+{
+    public string @event;   // "set_llm"
+    public string base_url; // e.g. "http://localhost:11434"
+    public string api_key;  // leave empty to keep the server's current key
+    public string model;    // e.g. "qwen2.5:7b"
+}
+
+[System.Serializable]
+public class LlmSwitchedEvent
+{
+    public string @event;   // "llm_switched"
+    public string model;
+    public string base_url;
+}
+
 public class ConnectionManager : MonoBehaviour
 {
 
@@ -152,6 +169,10 @@ public class ConnectionManager : MonoBehaviour
 
         Debug.Log("Stopping recording and sending data...");
 
+        // This is when the user expects the clock to start: the moment they release the mic.
+        double micReleasedAtDspTime = AudioSettings.dspTime;
+        if (streamPlayer != null) streamPlayer.MarkTurnStart(micReleasedAtDspTime);
+
         if (micButtonImage != null)
         {
             micButtonImage.color = Color.white;
@@ -190,7 +211,30 @@ public class ConnectionManager : MonoBehaviour
         {
             await websocket.SendText(jsonMessage);
             Debug.Log("Sent audio data to server.");
+            Debug.Log($"[LATENCY] mic_release->upload_sent={AudioSettings.dspTime - micReleasedAtDspTime:F2}s");
         }
+    }
+
+    // --- LLM hot-swap (single-user) ---
+    // Wire this to your settings UI (InputFields + a Button) in the Inspector.
+    // Leave a parameter null/empty to keep the server's current value for that field.
+    public async void SetLlmConfig(string baseUrl, string apiKey, string model)
+    {
+        if (websocket == null || websocket.State != WebSocketState.Open)
+        {
+            Debug.LogError("[LLM] Cannot set LLM config: WebSocket is not open.");
+            return;
+        }
+
+        SetLlmMessage messageData = new SetLlmMessage();
+        messageData.@event = "set_llm";
+        messageData.base_url = baseUrl;
+        messageData.api_key = apiKey;
+        messageData.model = model;
+        string jsonMessage = JsonUtility.ToJson(messageData);
+
+        await websocket.SendText(jsonMessage);
+        Debug.Log("[LLM] Sent set_llm: " + jsonMessage);
     }
 
     async void ConnectToServer()
@@ -233,6 +277,11 @@ public class ConnectionManager : MonoBehaviour
             {
                 Debug.Log("[STREAM] Ended!");
                 if (streamPlayer != null) streamPlayer.StopReceiving(); 
+            }
+            else if (streamEvent.@event == "llm_switched")
+            {
+                LlmSwitchedEvent switched = JsonUtility.FromJson<LlmSwitchedEvent>(jsonString);
+                Debug.Log($"[LLM] Server switched -> model={switched.model} base_url={switched.base_url}");
             }
             else
             {

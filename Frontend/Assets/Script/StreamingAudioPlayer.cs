@@ -14,6 +14,14 @@ public class StreamingAudioPlayer : MonoBehaviour
     private float stopAfterBufferDrainAt = -1f;
     private float drainDelaySeconds = 0.15f;
 
+    // Timing of the current turn, measured on the audio clock so it is not affected by
+    // frame rate. The clock starts when the user releases the mic and stops at the first
+    // sample that actually reaches the output, which is the moment she becomes audible.
+    private double turnStartedAtDspTime = 0.0;
+    private double firstSoundAtDspTime = 0.0;
+    private bool firstSoundSeen = false;
+    private bool firstSoundLogged = false;
+
     // This allows other scripts (like ConnectionManager) to know when the audio actually finishes
     public Action OnStreamComplete;
 
@@ -42,6 +50,17 @@ public class StreamingAudioPlayer : MonoBehaviour
         );
     }
 
+    /// <summary>
+    /// Starts the timing for a turn at the moment the user releases the mic.
+    /// </summary>
+    public void MarkTurnStart(double dspTime)
+    {
+        turnStartedAtDspTime = dspTime;
+        firstSoundAtDspTime = 0.0;
+        firstSoundSeen = false;
+        firstSoundLogged = false;
+    }
+
     public void StartReceiving(int sampleRate)
     {
         lock (audioBufferLock)
@@ -56,6 +75,7 @@ public class StreamingAudioPlayer : MonoBehaviour
         ConfigureStreamingClip(sourceSampleRate);
         isReceiving = true;
         Debug.Log($"[STREAM] Source sample rate: {sourceSampleRate}, output sample rate: {outputSampleRate}");
+        Debug.Log($"[LATENCY] mic_release->stream_start={AudioSettings.dspTime - turnStartedAtDspTime:F2}s");
         audioSource.Play();
     }
 
@@ -82,6 +102,7 @@ public class StreamingAudioPlayer : MonoBehaviour
 
     void OnAudioRead(float[] data)
     {
+        bool hadAudio = false;
         lock (audioBufferLock)
         {
             for (int i = 0; i < data.Length; i++)
@@ -89,6 +110,7 @@ public class StreamingAudioPlayer : MonoBehaviour
                 if (audioBuffer.Count > 0)
                 {
                     data[i] = audioBuffer.Dequeue();
+                    hadAudio = true;
                 }
                 else
                 {
@@ -96,10 +118,24 @@ public class StreamingAudioPlayer : MonoBehaviour
                 }
             }
         }
+
+        // This runs on the audio thread, so only record the timestamp here and let Update
+        // log it. The first non-empty read is the first sample that reaches the speaker.
+        if (hadAudio && !firstSoundSeen)
+        {
+            firstSoundSeen = true;
+            firstSoundAtDspTime = AudioSettings.dspTime;
+        }
     }
 
     void Update()
     {
+        if (firstSoundSeen && !firstSoundLogged)
+        {
+            firstSoundLogged = true;
+            Debug.Log($"[LATENCY] mic_release->first_sound={firstSoundAtDspTime - turnStartedAtDspTime:F2}s");
+        }
+
         // If Python finished sending, AND we finished playing the last chunk in the buffer...
         int bufferedSampleCount;
         lock (audioBufferLock)
