@@ -1,24 +1,44 @@
 ﻿using UnityEngine;
 using System.Collections;
+using VRM;
 
 public class ExpressionController : MonoBehaviour
 {
+    [Header("Legacy Mesh Mode (Leave empty for VRM Auto-Detect)")]
     public SkinnedMeshRenderer faceMesh;
-    public float animationSpeed = 0.5f; // How fast to change expressions
-
-
+    public float animationSpeed = 0.5f;
     public AnimationCurve easingCurve;
 
+    private VRMBlendShapeProxy vrmProxy;
+    private readonly BlendShapePreset[] vrmPresets = {
+        BlendShapePreset.Joy,
+        BlendShapePreset.Angry,
+        BlendShapePreset.Sorrow,
+        BlendShapePreset.Fun
+    };
+
+    void Awake()
+    {
+        vrmProxy = GetComponent<VRMBlendShapeProxy>();
+        if (easingCurve == null || easingCurve.length == 0)
+        {
+            easingCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+        }
+    }
 
     public void HandleExpression(string expression)
     {
+        // Clean VRM Path (Works for VRoid & any standard VRM when faceMesh is unassigned)
+        if (faceMesh == null && vrmProxy != null)
+        {
+            HandleVrmExpression(expression);
+            return;
+        }
 
-        // First, reset all blendshapes to ensure a clean slate.
+        // Legacy Cyrene Path (Unchanged!)
         ResetFace();
-        // Convert to lowercase to make the matching case-insensitive and reliable
         switch (expression.ToLower().Trim())
         {
-            // --- The "Happy" Bucket ---
             case "happy":
             case "smiling":
             case "grinning":
@@ -34,7 +54,7 @@ public class ExpressionController : MonoBehaviour
             case "playfulsmile":
                 SetExpressionPlayfulSmile();
                 break;
-            // --- The "Sad" Bucket ---
+
             case "sad":
             case "pouting":
             case "upset":
@@ -47,15 +67,12 @@ public class ExpressionController : MonoBehaviour
                 SetExpressionWorried();
                 break;
 
-            // --- The "Surprised" Bucket ---
             case "surprised":
             case "shocked":
             case "amazed":
                 SetExpressionSurprised();
                 break;
 
-
-            // --- The "Angry" Bucket ---
             case "angry":
                 SetExpressionAngry();
                 break;
@@ -65,17 +82,95 @@ public class ExpressionController : MonoBehaviour
                 ResetFace();
                 break;
 
-
-            // --- THE MOST IMPORTANT PART: The Default Safety Net ---
             default:
-                // If we receive an expression we don't recognize, like "wistful"...
-                // ...we log it so the developer (you!) knows you might need to add a new case.
                 Debug.LogWarning("Received unknown expression: '" + expression + "'. Defaulting to happy.");
-                // And we play a happy animation for demonstration.
                 SetExpressionHappy();
                 break;
         }
     }
+
+    private void HandleVrmExpression(string expression)
+    {
+        StopAllCoroutines();
+        string normalized = (expression ?? "neutral").ToLower().Trim();
+
+        if (normalized == "neutral" || normalized == "reset")
+        {
+            BlinkingController.isBlinkingEnabled = true;
+            foreach (var preset in vrmPresets)
+            {
+                StartCoroutine(AnimateVrmPreset(preset, 0f));
+            }
+            return;
+        }
+
+        BlendShapePreset targetPreset;
+        switch (normalized)
+        {
+            case "happy":
+            case "smiling":
+            case "grinning":
+            case "joyful":
+            case "pleased":
+            case "content":
+            case "gentlesmile":
+            case "wonderstruck":
+                targetPreset = BlendShapePreset.Joy;
+                break;
+
+            case "playful":
+            case "playfulsmile":
+            case "surprised":
+            case "shocked":
+            case "amazed":
+                targetPreset = BlendShapePreset.Fun;
+                break;
+
+            case "sad":
+            case "pouting":
+            case "upset":
+            case "melancholy":
+            case "worried":
+            case "troubled":
+                targetPreset = BlendShapePreset.Sorrow;
+                break;
+
+            case "angry":
+                targetPreset = BlendShapePreset.Angry;
+                break;
+
+            default:
+                Debug.LogWarning("Received unknown expression: '" + expression + "'. Defaulting to Joy.");
+                targetPreset = BlendShapePreset.Joy;
+                break;
+        }
+
+        BlinkingController.isBlinkingEnabled = false;
+        foreach (var preset in vrmPresets)
+        {
+            StartCoroutine(AnimateVrmPreset(preset, preset == targetPreset ? 1.0f : 0f));
+        }
+    }
+
+    IEnumerator AnimateVrmPreset(BlendShapePreset preset, float targetWeight)
+    {
+        BlendShapeKey key = BlendShapeKey.CreateFromPreset(preset);
+        float startWeight = vrmProxy.GetValue(key);
+        float elapsedTime = 0f;
+
+        while (elapsedTime < animationSpeed)
+        {
+            float progress = elapsedTime / animationSpeed;
+            float t = easingCurve.Evaluate(progress);
+            vrmProxy.ImmediatelySetValue(key, Mathf.Lerp(startWeight, targetWeight, t));
+            elapsedTime += Time.deltaTime;
+            yield return null;
+        }
+
+        vrmProxy.ImmediatelySetValue(key, targetWeight);
+    }
+
+    // --- Keep all your existing SetExpression*(), ResetFace(), and AnimateBlendshape() methods below unchanged! ---
     // A function for each emotion
 
     public void SetExpressionAngry()

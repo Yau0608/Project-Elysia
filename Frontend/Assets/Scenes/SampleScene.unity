@@ -9151,7 +9151,7 @@ PrefabInstance:
       objectReference: {fileID: 1433860507}
     - target: {fileID: 7798828859840746070, guid: 0db7a3c32bc7af54e873bbe70af32d23, type: 3}
       propertyPath: m_Name
-      value: Cyrene (1)
+      value: Cyrene_VRM
       objectReference: {fileID: 0}
     - target: {fileID: 8698294284079696123, guid: 0db7a3c32bc7af54e873bbe70af32d23, type: 3}
       propertyPath: m_DirtyAABB
@@ -13247,7 +13247,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: f40616e998f79944d800046019e1847b, type: 3}
       propertyPath: m_Name
-      value: Cyrene
+      value: Cyrene_OLD_MMD
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: f40616e998f79944d800046019e1847b, type: 3}
       propertyPath: m_IsActive
