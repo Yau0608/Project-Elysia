@@ -256,10 +256,13 @@ public class ConnectionManager : MonoBehaviour
             if (streamEvent.@event == "tts_stream_start")
             {
                 Debug.Log("[STREAM] Started! Dialogue: " + streamEvent.dialogue + " sample_rate=" + streamEvent.sample_rate);
+                // Start playback synchronously, in the same dispatch pass as the chunks/end
+                // that follow. If it were deferred, a batch containing start+chunk+end would
+                // run StartReceiving() (which clears the buffer) AFTER the chunks were
+                // appended, wiping the turn's audio.
+                if (streamPlayer != null) streamPlayer.StartReceiving(streamEvent.sample_rate);
+
                 mainThreadActions.Enqueue(() => {
-
-                    if (streamPlayer != null) streamPlayer.StartReceiving(streamEvent.sample_rate);
-
                     dialoguePanel.SetActive(true);
                     internalThoughtPanel.SetActive(false);
                     expressionController.HandleExpression(streamEvent.expression);

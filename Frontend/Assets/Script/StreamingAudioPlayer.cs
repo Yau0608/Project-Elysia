@@ -13,6 +13,11 @@ public class StreamingAudioPlayer : MonoBehaviour
     private int outputSampleRate = 48000;
     private float stopAfterBufferDrainAt = -1f;
     private float drainDelaySeconds = 0.15f;
+    // Silence appended once the producer stops. Unity's audio callback runs ahead of the
+    // playhead, so the buffer going empty does not mean the last samples have been heard.
+    // This pad keeps the drain timer (and any read-ahead) from expiring before the final
+    // sentence finishes playing.
+    private const float trailingSilenceSeconds = 0.4f;
 
     // Timing of the current turn, measured on the audio clock so it is not affected by
     // frame rate. The clock starts when the user releases the mic and stops at the first
@@ -97,6 +102,18 @@ public class StreamingAudioPlayer : MonoBehaviour
 
     public void StopReceiving()
     {
+        // The producer is done, but the callback has only *handed out* the last samples —
+        // the read-ahead still has to be played. Append a short tail of silence so the
+        // buffer stays non-empty until the real audio has actually been heard; otherwise
+        // Update() stops the source and clips the end of the final sentence.
+        lock (audioBufferLock)
+        {
+            int padFrames = Mathf.CeilToInt(sourceSampleRate * trailingSilenceSeconds);
+            for (int i = 0; i < padFrames; i++)
+            {
+                audioBuffer.Enqueue(0f);
+            }
+        }
         isReceiving = false;
     }
 
