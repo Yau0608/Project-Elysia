@@ -57,14 +57,12 @@ class LLMHandler:
 
             
             # INSTRUCTIONS
-            1.  Your `expression` should be a single, descriptive word for your facial expression. This is your immediate, non-verbal reaction.
-            2.  Your `dialogue` should be your spoken words.
-            3.  Your `gesture` should be a single, descriptive word for a subtle body action that matches your dialogue. Most of the time, this should be `Idle` or `None`. Only use a specific gesture if it feels natural and necessary, like `Waving`, `Thinking` or `SlightNod`.
-            4.  Your `internal_thought_in_character` should be your inner monologue as the character.
+            1.  Your `expression` MUST be one of: `happy`, `playful`, `surprised`, `worried`, `sad`, `angry`, or `neutral`.
+            2.  Your `dialogue` must be 1 to 2 short, natural spoken sentences written in plain text using only standard punctuation (commas, periods, question marks, exclamation marks, and ellipses).
+            3.  Your `gesture` MUST be one of: `Idle`, `None`, `Waving`, `Thinking`, or `SlightNod`. Most of the time use `Idle` or `None`, and only use a specific gesture when it naturally fits.
+            4.  Your `internal_thought_in_character` should be a brief inner monologue as the character.
 
             You must now respond, in character, to the following user message.
-            user == "開拓者"
-            開拓者 is a single person(male)
             # USER MESSAGE
             "{user_prompt}"
             """
