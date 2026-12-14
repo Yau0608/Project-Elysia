@@ -2,6 +2,7 @@ from speech_recognition import SpeechRecognizer
 from llm_handler import LLMHandler
 from tts_handler import TTSHandler
 import keyboard
+import threading
 import time
 import os
 
@@ -17,6 +18,11 @@ def main():
 
     # Voice response flag - enable by default
     voice_response_enabled = True
+    distill_thread = None
+
+    def _finish_background_distill():
+        if distill_thread is not None and distill_thread.is_alive():
+            distill_thread.join(timeout=5)
 
     while True:
         print("\n=== Ready for new command ===")
@@ -41,6 +47,7 @@ def main():
                 print(f"\nVoice response {status}")
                 time.sleep(0.5)  # Prevent multiple toggles
             elif keyboard.is_pressed('q'):
+                _finish_background_distill()
                 print("\nGoodbye!")
                 return
             time.sleep(0.1)
@@ -63,10 +70,24 @@ def main():
         print("-" * 40)
 
         # Process and execute the command using the already fetched response
-        dialogue, expression, gesture, internal_thought_in_character = llm_handler.process_command_from_responses(responses_json)
+        dialogue, expression, gesture, internal_thought_in_character, is_valid = llm_handler.parse_response(responses_json)
         print(f"\nAction: Set expression to '{expression}'")
         print(f"Gesture: {gesture}")
         print(f"Internal Thought: {internal_thought_in_character}")
+
+        if is_valid and transcribed_text.strip():
+            llm_handler.record_turn(
+                user_prompt=transcribed_text,
+                dialogue=dialogue,
+                expression=expression,
+                gesture=gesture,
+                internal_thought=internal_thought_in_character,
+            )
+            distill_thread = threading.Thread(
+                target=llm_handler.distill_memory_if_needed,
+                daemon=True,
+            )
+            distill_thread.start()
 
         # Generate voice response if enabled
         if voice_response_enabled and dialogue and not dialogue.startswith("API call failed"):
@@ -88,6 +109,7 @@ def main():
             if keyboard.is_pressed('r'):
                 break
             if keyboard.is_pressed('q'):
+                _finish_background_distill()
                 print("\nGoodbye!")
                 return
             time.sleep(0.1)

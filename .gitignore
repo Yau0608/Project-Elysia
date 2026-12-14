@@ -15,6 +15,7 @@ __pycache__/
 /[Bb]ackend/core/temp_recording.wav
 /[Bb]ackend/core/latest_transcription.txt
 /[Bb]ackend/task/audio_audit/
+/[Bb]ackend/data/
 .venv/
 venv/
 

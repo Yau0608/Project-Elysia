@@ -34,6 +34,18 @@ OPENAI_COMPAT_BASE_URL = os.getenv("OPENAI_COMPAT_BASE_URL", "http://127.0.0.1:7
 OPENAI_COMPAT_MODEL = os.getenv("OPENAI_COMPAT_MODEL", "gemini-3-flash-preview")
 # OPENAI_COMPAT_MODEL = os.getenv("OPENAI_COMPAT_MODEL", "gemini-3.1-pro-preview")
 
+# Memory system configuration (Stage 1 MVP)
+MEMORY_ENABLED = os.getenv("MEMORY_ENABLED", "true").lower() == "true"
+MEMORY_DIR = Path(os.getenv("MEMORY_DIR", BACKEND_DIR / "data" / "memories")).resolve()
+MEMORY_DEFAULT_USER_ID = os.getenv("MEMORY_DEFAULT_USER_ID", "default_user")
+MEMORY_DEFAULT_CHARACTER_ID = os.getenv("MEMORY_DEFAULT_CHARACTER_ID", "cyrene")
+MEMORY_WINDOW_TURNS = int(os.getenv("MEMORY_WINDOW_TURNS", "10"))
+MEMORY_DISTILL_EVERY_N_TURNS = int(os.getenv("MEMORY_DISTILL_EVERY_N_TURNS", "1"))
+MEMORY_MAX_USER_FACTS = int(os.getenv("MEMORY_MAX_USER_FACTS", "15"))
+MEMORY_MAX_CHARACTER_MEMORIES = int(os.getenv("MEMORY_MAX_CHARACTER_MEMORIES", "20"))
+MEMORY_DEBUG_LOG = os.getenv("MEMORY_DEBUG_LOG", "true").lower() == "true"
+LLM_DEBUG_PROMPT = os.getenv("LLM_DEBUG_PROMPT", "false").lower() == "true"
+
 TTS_API_URL = os.getenv("TTS_API_URL", "http://127.0.0.1:9880")
 TTS_ACTIVE_VOICE = os.getenv("TTS_ACTIVE_VOICE", "cyrene_intro")
 TTS_SAMPLE_STEPS = int(os.getenv("TTS_SAMPLE_STEPS", "16"))
