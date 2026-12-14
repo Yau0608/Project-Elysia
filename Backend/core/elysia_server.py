@@ -101,7 +101,6 @@ async def send_streaming_tts(
     timer.begin("tts_ttfb")
     for chunk in tts_handler.text_to_speech_stream(
         dialogue,
-        clean_commands=False,
         media_type="raw"
     ):
         if chunk_count == 0:
@@ -175,7 +174,6 @@ async def process_user_turn(
                 tts_handler.text_to_speech,
                 dialogue,
                 play_audio=False,
-                clean_commands=False,
                 return_audio_data=True,
             )
 

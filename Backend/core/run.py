@@ -92,8 +92,7 @@ def main():
         # Generate voice response if enabled
         if voice_response_enabled and dialogue and not dialogue.startswith("API call failed"):
             print("\nGenerating voice response...")
-            # No need for a separate clean_for_speech call - the TTS handler will do this internally
-            audio_file = tts_handler.text_to_speech(dialogue, clean_commands=False)
+            audio_file = tts_handler.text_to_speech(dialogue)
             
             if audio_file:
                 print(f"Voice response played and saved to: {audio_file}")

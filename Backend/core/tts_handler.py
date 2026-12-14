@@ -314,36 +314,8 @@ class TTSHandler:
         self.voice_name_override = False
         self.reference_override_active = False
         return self._refresh_runtime_config()
-  
-    def clean_for_speech(self, text):
-        if not text:
-            return ""
-            
-        # Store the original text for comparison
-        original_text = text #remove
-        
-        # Remove LIGHT commands with all parameters (handles multiple commands)
-        text = re.sub(r'LIGHT:[\w]+:(ON|OFF)(:[\w]+=[\w\d,]+)*', '', text, flags=re.IGNORECASE)
-        
-        # Remove TV commands
-        text = re.sub(r'TV:(ON|OFF)', '', text, flags=re.IGNORECASE)
-        
-        # Remove STATUS commands
-        text = re.sub(r'STATUS:[^\s]*', '', text, flags=re.IGNORECASE)
 
-        # Rmove EXPRESSION commands
-        text = re.sub(r'EXPRESSION:[^\s]*', '', text, flags=re.IGNORECASE)
-        
-        text = re.sub(r'\s+', ' ', text)
-        text = re.sub(r'\s+$', '', text).strip()
-        
-        # Log if there were any changes
-        if text != original_text and self.debug_mode:
-            self.log(f"Cleaned text for speech:\nBEFORE: {original_text}\nAFTER: {text}")
-        
-        return text
-    
-    def text_to_speech(self, text, play_audio=True, clean_commands=True, return_audio_data=False):
+    def text_to_speech(self, text, play_audio=True, return_audio_data=False):
         """
         Convert text to speech using the new GPT-SoVITS api_v2.py.
         This version uses a POST request with a JSON payload.
@@ -355,16 +327,7 @@ class TTSHandler:
             if not self._ensure_weights_loaded():
                 return None
 
-            # First, clean the text if requested, so we don't send commands to the API.
-            if clean_commands:
-                speech_text = self.clean_for_speech(text)
-                if not speech_text:
-                    print("WARNING: Text is empty after cleaning commands")
-                    return None
-            else:
-                speech_text = text
-
-            self._log_active_configuration(speech_text, streaming_mode=False, media_type="wav")
+            self._log_active_configuration(text, streaming_mode=False, media_type="wav")
 
             # THe new API endpoint is /tts
             url = f"{self.api_url}/tts"
@@ -373,7 +336,7 @@ class TTSHandler:
             # We will use the default values we stored in our object.
             # This dictionary structure matches the TTS_Request model in api_v2.py.            
             # Construct the URL with query parameters
-            params = self._build_tts_payload(speech_text=speech_text, streaming_mode=False, media_type="wav")
+            params = self._build_tts_payload(speech_text=text, streaming_mode=False, media_type="wav")
             
             self.log(f"Sending POST request to: {url} with params: {params}")
             
@@ -417,26 +380,18 @@ class TTSHandler:
             print(f"Error in text_to_speech: {e}")
             return None
 
-    def text_to_speech_stream(self, text, clean_commands=True, media_type="raw", chunk_size=8192):
+    def text_to_speech_stream(self, text, media_type="raw", chunk_size=8192):
         try:
             if not self._refresh_runtime_config():
                 return
             if not self._ensure_weights_loaded():
                 return
 
-            if clean_commands:
-                speech_text = self.clean_for_speech(text)
-                if not speech_text:
-                    print("WARNING: Text is empty after cleaning commands")
-                    return
-            else:
-                speech_text = text
-
-            self._log_active_configuration(speech_text, streaming_mode=True, media_type=media_type)
+            self._log_active_configuration(text, streaming_mode=True, media_type=media_type)
 
             url = f"{self.api_url}/tts"
             params = self._build_tts_payload(
-                speech_text=speech_text,
+                speech_text=text,
                 streaming_mode=True,
                 media_type=media_type
             )
