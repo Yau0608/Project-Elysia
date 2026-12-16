@@ -106,23 +106,43 @@ class SpeechRecognizer:
             return f"Error during transcription: {str(e)}"
         
     
-    def transcribe_audio_data(self, audio_data):
+    def transcribe_audio_data(self, audio_data, sample_rate=44100, channels=1):
         """
-        Transcribes audio data received as bytes.
-        This is the new recipe for handling audio from Unity.
+        Transcribes raw 16-bit PCM audio data received as bytes from Unity.
         """
+        if not audio_data:
+            print("[STT] Empty audio buffer received; skipping transcription.")
+            return ""
+
         temp_filename = "temp_recording.wav"
 
-        # These parameters must match the audio from Unity
-        CHANNELS = 1
-        SAMPLE_WIDTH = 2  # 2 bytes for 16-bit audio
-        FRAME_RATE = 44100 # Must match the rate in Microphone.Start
+        try:
+            frame_rate = int(sample_rate)
+            if frame_rate <= 0:
+                frame_rate = 44100
+        except (TypeError, ValueError):
+            frame_rate = 44100
 
-        # This is the magic: we create a valid WAV file from the raw data
+        try:
+            num_channels = int(channels)
+            if num_channels <= 0:
+                num_channels = 1
+        except (TypeError, ValueError):
+            num_channels = 1
+
+        sample_width = 2  # 2 bytes for 16-bit signed PCM
+        bytes_per_second = frame_rate * sample_width * num_channels
+        duration_sec = len(audio_data) / float(bytes_per_second) if bytes_per_second > 0 else 0.0
+        print(
+            f"[STT] Writing {duration_sec:.2f}s of audio "
+            f"({frame_rate}Hz, {num_channels}ch, {len(audio_data)} bytes)"
+        )
+
+        # Create a valid WAV file from the raw PCM data
         with wave.open(temp_filename, 'wb') as wf:
-            wf.setnchannels(CHANNELS)
-            wf.setsampwidth(SAMPLE_WIDTH)
-            wf.setframerate(FRAME_RATE)
+            wf.setnchannels(num_channels)
+            wf.setsampwidth(sample_width)
+            wf.setframerate(frame_rate)
             wf.writeframes(audio_data)
 
         # Now we just call our existing transcribe_file method.

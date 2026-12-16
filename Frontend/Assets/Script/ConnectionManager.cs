@@ -28,6 +28,8 @@ public class UnityMessage
     public string @event;
     public string data;
     public bool stream_tts;
+    public int sample_rate;
+    public int channels;
 }
 [System.Serializable]
 public class ElysiaResponse
@@ -76,6 +78,13 @@ public class LlmSwitchedEvent
     public string base_url;
 }
 
+[System.Serializable]
+public class EmptyTranscriptEvent
+{
+    public string @event;   // "empty_transcript"
+    public string reason;   // "empty_audio" or "no_speech"
+}
+
 public class ConnectionManager : MonoBehaviour
 {
 
@@ -95,11 +104,16 @@ public class ConnectionManager : MonoBehaviour
     public UnityEngine.UI.Image micButtonImage;
     public StreamingAudioPlayer streamPlayer;
 
-    private readonly Queue<Action> mainThreadActions = new Queue<Action>();
+    [Header("Microphone Recording")]
+    [SerializeField] private int targetSampleRate = 16000;
+    [SerializeField] private int ringBufferSeconds = 10;
+    [SerializeField] private float maxRecordingSeconds = 60f;
 
-    private bool isRecording = false;
-    private AudioClip recordingClip;
-    private string microphoneDevice;
+    private readonly Queue<Action> mainThreadActions = new Queue<Action>();
+    private readonly MicrophoneRecorder micRecorder = new MicrophoneRecorder();
+
+    public bool IsRecording => micRecorder.IsRecording;
+    public float CurrentMicInputLevel => micRecorder.CurrentInputLevel;
 
     public void OnStartRecordingButtonPressed()
     { 
@@ -136,38 +150,27 @@ public class ConnectionManager : MonoBehaviour
             };
         }
         ConnectToServer();
-        if (Microphone.devices.Length > 0)
-        {
-            microphoneDevice = Microphone.devices[0];
-            Debug.Log("Found microphone: " + microphoneDevice);
-        }
-        else
-        {
-            Debug.LogError("No microphone found!");
-        }
+        micRecorder.InitializeDefaultDevice();
     }
 
     public void StartRecording()
     {
-        if (isRecording) return;
-
-        Debug.Log("Starting recording...");
-        isRecording = true;
+        if (!micRecorder.Start(targetSampleRate, ringBufferSeconds, maxRecordingSeconds))
+        {
+            return;
+        }
 
         if (micButtonImage != null)
         {
             micButtonImage.color = Color.red;
         }
-
-        recordingClip = Microphone.Start(microphoneDevice, false, 8, 44100);
-    
     }
 
     public async void StopRecordingAndSend()
-    { 
-        if (!isRecording) return; ;
+    {
+        if (!micRecorder.IsRecording) return;
 
-        Debug.Log("Stopping recording and sending data...");
+        Debug.Log("[MIC] Stopping recording and sending data...");
 
         // This is when the user expects the clock to start: the moment they release the mic.
         double micReleasedAtDspTime = AudioSettings.dspTime;
@@ -178,40 +181,35 @@ public class ConnectionManager : MonoBehaviour
             micButtonImage.color = Color.white;
         }
 
-        int lastSample = Microphone.GetPosition(microphoneDevice);
-        Microphone.End(microphoneDevice);
-        isRecording = false;
-        // Get the raw audio data as a float array
-        float[] samples = new float[lastSample];
-        recordingClip.GetData(samples, 0);
-
-        // --- NEW: Convert float[] to byte[] manually ---
-        byte[] audioBytes = new byte[samples.Length * 2];
-        int byteIndex = 0;
-        for (int i = 0; i < samples.Length; i++)
+        RecordedAudio recorded = micRecorder.Stop();
+        if (recorded.PcmBytes == null || recorded.PcmBytes.Length == 0)
         {
-
-            short intSample = (short)(samples[i] * 32767);
-            byte[] intBytes = BitConverter.GetBytes(intSample);
-            audioBytes[byteIndex++] = intBytes[0];
-            audioBytes[byteIndex++] = intBytes[1];
-        
+            Debug.LogWarning("[MIC] Recorded 0 bytes of audio; skipping upload.");
+            return;
         }
-        string audioBase64 = Convert.ToBase64String(audioBytes);
 
         UnityMessage messageData = new UnityMessage();
         messageData.@event = "audio_data";
-        messageData.data = audioBase64;
+        messageData.data = Convert.ToBase64String(recorded.PcmBytes);
         messageData.stream_tts = true; // Use the streaming PCM path with runtime sample-rate handling.
+        messageData.sample_rate = recorded.SampleRate;
+        messageData.channels = recorded.Channels;
         string jsonMessage = JsonUtility.ToJson(messageData);
 
-        Debug.Log("Sending JSON: " + jsonMessage);
+        Debug.Log(
+            $"[MIC] Sending audio_data: {recorded.DurationSeconds:F2}s " +
+            $"({recorded.SampleRate}Hz mono, {recorded.PcmBytes.Length} PCM bytes, {jsonMessage.Length} JSON chars)"
+        );
 
         if (websocket != null && websocket.State == WebSocketState.Open)
         {
             await websocket.SendText(jsonMessage);
-            Debug.Log("Sent audio data to server.");
+            Debug.Log("[MIC] Sent audio data to server.");
             Debug.Log($"[LATENCY] mic_release->upload_sent={AudioSettings.dspTime - micReleasedAtDspTime:F2}s");
+        }
+        else
+        {
+            Debug.LogWarning("[MIC] Cannot send audio data: WebSocket is not open.");
         }
     }
 
@@ -285,6 +283,11 @@ public class ConnectionManager : MonoBehaviour
             {
                 LlmSwitchedEvent switched = JsonUtility.FromJson<LlmSwitchedEvent>(jsonString);
                 Debug.Log($"[LLM] Server switched -> model={switched.model} base_url={switched.base_url}");
+            }
+            else if (streamEvent.@event == "empty_transcript")
+            {
+                EmptyTranscriptEvent emptyEvent = JsonUtility.FromJson<EmptyTranscriptEvent>(jsonString);
+                Debug.LogWarning($"[STT] Server returned empty transcript (reason={emptyEvent?.reason ?? "unknown"}).");
             }
             else
             {
@@ -361,7 +364,7 @@ public class ConnectionManager : MonoBehaviour
 
     public void OnTalkButtonPressed()
     {
-        if (isRecording)
+        if (micRecorder.IsRecording)
         {
             StopRecordingAndSend();
         }
@@ -369,11 +372,16 @@ public class ConnectionManager : MonoBehaviour
         {
             StartRecording();
         }
-    
     }
 
     void Update()
     {
+        if (micRecorder.Tick())
+        {
+            Debug.Log($"[MIC] Reached max recording duration ({maxRecordingSeconds:F0}s); stopping and sending automatically.");
+            StopRecordingAndSend();
+        }
+
         if (websocket != null)
         {
             websocket.DispatchMessageQueue();
@@ -388,12 +396,14 @@ public class ConnectionManager : MonoBehaviour
 
     private async void OnApplicationQuit()
     {
+        micRecorder.Cancel();
         Debug.Log("[X] OnApplicationQuit closing websocket. Current state: " + (websocket != null ? websocket.State.ToString() : "null"));
         if (websocket != null) { await websocket.Close(); }
     }
 
     private async void OnDisable()
     {
+        micRecorder.Cancel();
         if (websocket != null)
         {
             Debug.Log("[X] OnDisable closing websocket. Current state: " + websocket.State);

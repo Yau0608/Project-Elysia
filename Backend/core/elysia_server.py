@@ -10,6 +10,8 @@ from llm_handler import LLMHandler
 from speech_recognition import SpeechRecognizer
 from tts_handler import TTSHandler
 
+WS_MAX_MESSAGE_SIZE = 16 * 1024 * 1024  # 16 MiB (~6+ min of 16kHz mono PCM base64)
+
 # Initialize our components ONCE when the server starts
 print("Initializing AI components...")
 llm_handler = LLMHandler()
@@ -223,20 +225,43 @@ async def handler(websocket):
             if event_type == "audio_data":
                 timer = TurnTimer()
                 stream_tts = data.get("stream_tts", False)
-                full_audio_data = data.get("data", "")
-                truncated_audio_data = full_audio_data[:80]
+                full_audio_data = data.get("data", "") or ""
+                sample_rate = data.get("sample_rate", 44100)
+                channels = data.get("channels", 1)
 
-                print(f"Received audio_data event from Unity. Data begins with: {truncated_audio_data}...")
+                print(
+                    f"Received audio_data event from Unity "
+                    f"(base64_len={len(full_audio_data)}, sample_rate={sample_rate}, channels={channels})"
+                )
                 with timer.stage("decode"):
-                    audio_bytes = base64.b64decode(full_audio_data)
+                    audio_bytes = base64.b64decode(full_audio_data) if full_audio_data else b""
 
-                # 1. Speech-to-Text (using our new recipe)
+                if not audio_bytes:
+                    print("[STT] Received empty audio payload; skipping LLM turn.")
+                    await websocket.send(json.dumps({
+                        "event": "empty_transcript",
+                        "reason": "empty_audio",
+                    }))
+                    continue
+
+                # 1. Speech-to-Text
                 with timer.stage("stt"):
                     transcribed_text = await asyncio.to_thread(
                         speech_recognizer.transcribe_audio_data,
                         audio_bytes,
+                        sample_rate=sample_rate,
+                        channels=channels,
                     )
                 print(f"Transcription: {transcribed_text}")
+
+                if not (transcribed_text or "").strip():
+                    print("[STT] Empty transcription (no speech detected); skipping LLM turn.")
+                    print(timer.report())
+                    await websocket.send(json.dumps({
+                        "event": "empty_transcript",
+                        "reason": "no_speech",
+                    }))
+                    continue
 
                 await process_user_turn(
                     websocket=websocket,
@@ -274,8 +299,13 @@ async def handler(websocket):
         )
 
 async def main():
-    async with websockets.serve(handler, "0.0.0.0", 8765):
-        print("Project Elysia WebSocket server started at ws://0.0.0.0:8765")
+    async with websockets.serve(
+        handler,
+        "0.0.0.0",
+        8765,
+        max_size=WS_MAX_MESSAGE_SIZE,
+    ):
+        print(f"Project Elysia WebSocket server started at ws://0.0.0.0:8765 (max_size={WS_MAX_MESSAGE_SIZE} bytes)")
         await asyncio.Future()
 
 if __name__ == "__main__":
