@@ -205,6 +205,49 @@ class TestElysiaServerAudioHandling(unittest.TestCase):
         kwargs = mock_turn.call_args.kwargs
         self.assertEqual(kwargs["user_text"], "哈囉昔漣")
         self.assertTrue(kwargs["stream_tts"])
+        self.assertEqual(ws.sent, [{"event": "user_transcript", "text": "哈囉昔漣"}])
+
+    def test_get_history_returns_recent_messages(self):
+        server, _ = self._import_server_with_mocks()
+        server.llm_handler.get_recent_history.return_value = [
+            {"role": "user", "text": "嗨", "timestamp": "2026-12-16T15:00:00+08:00"},
+            {"role": "assistant", "text": "嗨呀♪", "timestamp": "2026-12-16T15:00:02+08:00"},
+        ]
+        ws = _FakeWebSocket([
+            json.dumps({"event": "get_history", "limit": 10, "user_id": "u1", "character_id": "cyrene"})
+        ])
+        asyncio.run(server.handler(ws))
+
+        server.llm_handler.get_recent_history.assert_called_once_with(
+            user_id="u1",
+            character_id="cyrene",
+            limit=10,
+        )
+        self.assertEqual(len(ws.sent), 1)
+        self.assertEqual(ws.sent[0]["event"], "chat_history")
+        self.assertEqual(len(ws.sent[0]["messages"]), 2)
+        self.assertEqual(ws.sent[0]["messages"][1]["text"], "嗨呀♪")
+
+    def test_audio_data_respects_global_tts_enabled_flag(self):
+        server, fake_sr = self._import_server_with_mocks()
+        fake_sr.transcribe_audio_data.return_value = "小聲一點"
+        pcm_b64 = base64.b64encode(b"\x01\x02" * 160).decode("ascii")
+        ws = _FakeWebSocket([
+            json.dumps({
+                "event": "audio_data",
+                "data": pcm_b64,
+                "sample_rate": 16000,
+                "channels": 1,
+                "stream_tts": False,
+                "tts_enabled": False,
+            })
+        ])
+        with patch.object(server, "process_user_turn", new=AsyncMock()) as mock_turn:
+            asyncio.run(server.handler(ws))
+
+        mock_turn.assert_awaited_once()
+        self.assertFalse(mock_turn.call_args.kwargs["tts_enabled"])
+        self.assertFalse(mock_turn.call_args.kwargs["stream_tts"])
 
 
 if __name__ == "__main__":

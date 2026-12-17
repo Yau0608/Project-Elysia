@@ -225,13 +225,15 @@ async def handler(websocket):
             if event_type == "audio_data":
                 timer = TurnTimer()
                 stream_tts = data.get("stream_tts", False)
+                tts_enabled = data.get("tts_enabled", True)
                 full_audio_data = data.get("data", "") or ""
                 sample_rate = data.get("sample_rate", 44100)
                 channels = data.get("channels", 1)
 
                 print(
                     f"Received audio_data event from Unity "
-                    f"(base64_len={len(full_audio_data)}, sample_rate={sample_rate}, channels={channels})"
+                    f"(base64_len={len(full_audio_data)}, sample_rate={sample_rate}, "
+                    f"channels={channels}, tts_enabled={tts_enabled})"
                 )
                 with timer.stage("decode"):
                     audio_bytes = base64.b64decode(full_audio_data) if full_audio_data else b""
@@ -263,6 +265,11 @@ async def handler(websocket):
                     }))
                     continue
 
+                await websocket.send(json.dumps({
+                    "event": "user_transcript",
+                    "text": transcribed_text,
+                }))
+
                 await process_user_turn(
                     websocket=websocket,
                     user_text=transcribed_text,
@@ -270,7 +277,7 @@ async def handler(websocket):
                     timer=timer,
                     user_id=user_id,
                     character_id=character_id,
-                    tts_enabled=True,
+                    tts_enabled=tts_enabled,
                 )
 
             elif event_type == "text_data":
@@ -291,6 +298,22 @@ async def handler(websocket):
                     character_id=character_id,
                     tts_enabled=tts_enabled,
                 )
+
+            elif event_type == "get_history":
+                raw_limit = data.get("limit", 20)
+                try:
+                    limit = max(1, min(100, int(raw_limit)))
+                except (TypeError, ValueError):
+                    limit = 20
+                messages = llm_handler.get_recent_history(
+                    user_id=user_id,
+                    character_id=character_id,
+                    limit=limit,
+                )
+                await websocket.send(json.dumps({
+                    "event": "chat_history",
+                    "messages": messages,
+                }))
     
     except websockets.exceptions.ConnectionClosed as exc:
         print(

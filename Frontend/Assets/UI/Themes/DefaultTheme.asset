@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c73ed68007849304fb0ebfbdbd76af66, type: 3}
+  m_Name: DefaultTheme
+  m_EditorClassIdentifier: 
+  themeName: Default (Modern Minimal)
+  assistantDisplayName: "\u6614\u6F23"
+  userDisplayName: "\u4F60"
+  useFullArtButtons: 0
+  circleButtonBackground: {fileID: 21300000, guid: 37b9dc9bbe420b446bd2b4d27e349396, type: 3}
+  micIcon: {fileID: 21300000, guid: 73f48dc199fb0f048827360f7e2f0e88, type: 3}
+  thoughtIcon: {fileID: 21300000, guid: 04d1a3ddc12116a46ba3ee38dda343d9, type: 3}
+  ttsOnIcon: {fileID: 21300000, guid: 6acd53c5627deac40a09816525fa348d, type: 3}
+  ttsOffIcon: {fileID: 21300000, guid: 2a2503e92a9eba241a448621c81526ca, type: 3}
+  panelBgColor: {r: 0.08, g: 0.1, b: 0.15, a: 0.8}
+  headerBgColor: {r: 0.11, g: 0.14, b: 0.21, a: 0.92}
+  inputBgColor: {r: 0.11, g: 0.13, b: 0.19, a: 0.92}
+  primaryButtonColor: {r: 0.26, g: 0.56, b: 0.86, a: 0.95}
+  secondaryButtonColor: {r: 0.16, g: 0.2, b: 0.28, a: 0.92}
+  scrollbarHandleColor: {r: 0.58, g: 0.72, b: 0.88, a: 0.5}
+  userBubbleColor: {r: 0.16, g: 0.3, b: 0.48, a: 0.92}
+  assistantBubbleColor: {r: 0.19, g: 0.22, b: 0.3, a: 0.92}
+  userNameColor: {r: 0.56, g: 0.84, b: 1, a: 1}
+  assistantNameColor: {r: 0.84, g: 0.88, b: 0.96, a: 1}
+  bodyTextColor: {r: 0.96, g: 0.97, b: 0.99, a: 1}
+  ttsOnBgColor: {r: 0.26, g: 0.56, b: 0.86, a: 0.95}
+  ttsOffBgColor: {r: 0.22, g: 0.25, b: 0.32, a: 0.92}
+  micIdleBgColor: {r: 0.15, g: 0.19, b: 0.27, a: 0.92}
+  micRecordingBgColor: {r: 0.88, g: 0.27, b: 0.38, a: 0.96}
+  thoughtBgColor: {r: 0.15, g: 0.19, b: 0.27, a: 0.92}
+  pulseIdleColor: {r: 0.88, g: 0.32, b: 0.42, a: 0.34}
+  pulseActiveColor: {r: 0.45, g: 0.78, b: 1, a: 0.85}

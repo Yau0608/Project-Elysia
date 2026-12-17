@@ -11,6 +11,8 @@ public class BlinkTest : MonoBehaviour
 
     void Update()
     {
+        if (ChatHistoryUI.IsTextInputFocused()) return;
+
         if (Input.GetKeyDown(KeyCode.B))
         {
             // We call the coroutine the same way.

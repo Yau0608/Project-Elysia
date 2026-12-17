@@ -166,6 +166,18 @@ class LLMHandler:
             internal_thought=internal_thought,
         )
 
+    def get_recent_history(self, user_id=None, character_id=None, limit=20):
+        """Fetch recent persisted user/assistant messages for frontend chat history display."""
+        if not (self.memory_enabled and self.memory_manager is not None):
+            return []
+        uid = user_id or self.default_user_id
+        cid = character_id or self.default_character_id
+        return self.memory_manager.get_recent_history(
+            user_id=uid,
+            character_id=cid,
+            limit=limit,
+        )
+
     def distill_memory_if_needed(self, user_id=None, character_id=None, force=False):
         """Run memory distillation (intended to run asynchronously after replying)."""
         if not (self.memory_enabled and self.memory_manager is not None):

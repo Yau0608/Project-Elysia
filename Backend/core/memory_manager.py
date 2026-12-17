@@ -137,6 +137,28 @@ class MemoryManager:
             return str(turn.get("content", ""))
         return str(turn.get("dialogue", ""))
 
+    def get_recent_history(self, user_id, character_id, limit=20):
+        """Return recent user/assistant turns in display-ready format for frontend chat history."""
+        record = self.store.load(user_id, character_id)
+        turns = record.get("recent_turns") or []
+        if limit is not None and limit > 0:
+            turns = turns[-int(limit):]
+
+        items = []
+        for turn in turns:
+            role = turn.get("role")
+            if role not in ("user", "assistant"):
+                continue
+            text = self._extract_turn_text(turn).strip()
+            if not text:
+                continue
+            items.append({
+                "role": role,
+                "text": text,
+                "timestamp": str(turn.get("timestamp") or ""),
+            })
+        return items
+
     def build_prompt_context(self, user_id, character_id):
         """
         Build clean, plain-prose context and chat history messages for the LLM.

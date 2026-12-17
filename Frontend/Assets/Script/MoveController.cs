@@ -15,6 +15,8 @@ public class MoveController : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
+        if (ChatHistoryUI.IsTextInputFocused()) return;
+
         if (Input.GetKeyDown(KeyCode.W))
         {
             print("Now Waving");

@@ -1,6 +1,9 @@
 using System;
 using System.IO;
 using UnityEngine;
+#if UNITY_ANDROID && !UNITY_EDITOR
+using UnityEngine.Android;
+#endif
 
 public struct RecordedAudio
 {
@@ -30,9 +33,17 @@ public sealed class MicrophoneRecorder : IDisposable
     private int lastReadPosition;
     private double startedAtDspTime;
     private float maxDurationSeconds;
+#if UNITY_ANDROID && !UNITY_EDITOR
+    private bool permissionRequestInFlight;
+#endif
 
     public bool InitializeDefaultDevice()
     {
+        if (!EnsureMicrophonePermission(requestIfMissing: true))
+        {
+            return false;
+        }
+
         if (Microphone.devices.Length > 0)
         {
             DeviceName = Microphone.devices[0];
@@ -47,6 +58,12 @@ public sealed class MicrophoneRecorder : IDisposable
     public bool Start(int targetSampleRate = 16000, int ringBufferSeconds = 10, float maxRecordingSeconds = 60f)
     {
         if (IsRecording) return false;
+
+        if (!EnsureMicrophonePermission(requestIfMissing: true))
+        {
+            Debug.LogWarning("[MIC] Waiting for Android microphone permission before recording.");
+            return false;
+        }
 
         if (string.IsNullOrEmpty(DeviceName) && !InitializeDefaultDevice())
         {
@@ -138,6 +155,42 @@ public sealed class MicrophoneRecorder : IDisposable
     public void Dispose()
     {
         Cancel();
+    }
+
+    private bool EnsureMicrophonePermission(bool requestIfMissing)
+    {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        if (Permission.HasUserAuthorizedPermission(Permission.Microphone))
+        {
+            return true;
+        }
+
+        if (requestIfMissing && !permissionRequestInFlight)
+        {
+            permissionRequestInFlight = true;
+            var callbacks = new PermissionCallbacks();
+            callbacks.PermissionGranted += _ =>
+            {
+                permissionRequestInFlight = false;
+                Debug.Log("[MIC] Android microphone permission granted.");
+                InitializeDefaultDevice();
+            };
+            callbacks.PermissionDenied += _ =>
+            {
+                permissionRequestInFlight = false;
+                Debug.LogWarning("[MIC] Android microphone permission denied.");
+            };
+            callbacks.PermissionDeniedAndDontAskAgain += _ =>
+            {
+                permissionRequestInFlight = false;
+                Debug.LogWarning("[MIC] Android microphone permission denied (don't ask again).");
+            };
+            Permission.RequestUserPermission(Permission.Microphone, callbacks);
+        }
+        return false;
+#else
+        return true;
+#endif
     }
 
     private static int ResolveSampleRate(string deviceName, int preferredRate)
