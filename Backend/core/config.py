@@ -34,6 +34,15 @@ OPENAI_COMPAT_BASE_URL = os.getenv("OPENAI_COMPAT_BASE_URL", "http://127.0.0.1:7
 OPENAI_COMPAT_MODEL = os.getenv("OPENAI_COMPAT_MODEL", "gemini-3-flash-preview")
 # OPENAI_COMPAT_MODEL = os.getenv("OPENAI_COMPAT_MODEL", "gemini-3.1-pro-preview")
 
+# Server & production readiness configuration (Phase 0)
+ELYSIA_HOST = os.getenv("ELYSIA_HOST", "0.0.0.0")
+ELYSIA_PORT = int(os.getenv("ELYSIA_PORT", "8765"))
+ELYSIA_AUTH_TOKEN = os.getenv("ELYSIA_AUTH_TOKEN", "").strip()
+ELYSIA_WS_MAX_SIZE_MB = max(1, int(os.getenv("ELYSIA_WS_MAX_SIZE_MB", "16")))
+ELYSIA_MAX_CONCURRENT_TURNS = max(1, int(os.getenv("ELYSIA_MAX_CONCURRENT_TURNS", "1")))
+ELYSIA_MAX_QUEUE_SIZE = max(0, int(os.getenv("ELYSIA_MAX_QUEUE_SIZE", "3")))
+ELYSIA_MAX_AUDIO_SECONDS = max(1.0, float(os.getenv("ELYSIA_MAX_AUDIO_SECONDS", "65")))
+
 # Memory system configuration (Stage 1 MVP)
 MEMORY_ENABLED = os.getenv("MEMORY_ENABLED", "true").lower() == "true"
 MEMORY_DIR = Path(os.getenv("MEMORY_DIR", BACKEND_DIR / "data" / "memories")).resolve()

@@ -49,12 +49,13 @@ class TestSpeechRecognizerAudioData(unittest.TestCase):
         recognizer = sr_mod.SpeechRecognizer.__new__(sr_mod.SpeechRecognizer)
         captured = {}
 
-        def fake_transcribe(path):
+        def fake_transcribe(path, write_latest_file=True):
             with wave.open(path, "rb") as wf:
                 captured["framerate"] = wf.getframerate()
                 captured["channels"] = wf.getnchannels()
                 captured["sampwidth"] = wf.getsampwidth()
                 captured["nframes"] = wf.getnframes()
+            captured["write_latest_file"] = write_latest_file
             return "你好"
 
         recognizer.transcribe_file = fake_transcribe
@@ -75,6 +76,7 @@ class TestSpeechRecognizerAudioData(unittest.TestCase):
             "channels": 1,
             "sampwidth": 2,
             "nframes": 8000,
+            "write_latest_file": False,
         })
 
     def test_invalid_sample_rate_falls_back_to_44100(self):
@@ -82,7 +84,7 @@ class TestSpeechRecognizerAudioData(unittest.TestCase):
         recognizer = sr_mod.SpeechRecognizer.__new__(sr_mod.SpeechRecognizer)
         captured = {}
 
-        def fake_transcribe(path):
+        def fake_transcribe(path, write_latest_file=True):
             with wave.open(path, "rb") as wf:
                 captured["framerate"] = wf.getframerate()
                 captured["channels"] = wf.getnchannels()
@@ -181,6 +183,7 @@ class TestElysiaServerAudioHandling(unittest.TestCase):
             b"\x00\x00" * 320,
             sample_rate=16000,
             channels=1,
+            max_duration_seconds=server.MAX_AUDIO_SECONDS,
         )
         mock_turn.assert_not_awaited()
         self.assertEqual(ws.sent, [{"event": "empty_transcript", "reason": "no_speech"}])

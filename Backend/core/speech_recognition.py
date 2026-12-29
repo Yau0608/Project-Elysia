@@ -4,6 +4,7 @@ import wave
 import keyboard
 import pyperclip
 import os
+import tempfile
 
 class SpeechRecognizer:
     def __init__(self):
@@ -68,20 +69,19 @@ class SpeechRecognizer:
         print("Text has been copied to clipboard and saved to latest_transcription.txt!")
         return transcribed_text 
 
-    def transcribe_file(self, audio_file_path):
+    def transcribe_file(self, audio_file_path, write_latest_file=True):
         """
         Transcribe an existing audio file
         
         Args:
             audio_file_path (str): Path to the audio file to transcribe
+            write_latest_file (bool): Whether to mirror text to latest_transcription.txt (CLI helper)
             
         Returns:
             str: The transcribed text
         """
         try:
             print(f"Transcribing file with faster-whisper: {audio_file_path}")
-            #result = self.model.transcribe(audio_file_path, language="en")
-            #transcribed_text = result['text']
             segments, info = self.model.transcribe(
                 audio_file_path,
                 language=self.transcribe_language,
@@ -93,28 +93,26 @@ class SpeechRecognizer:
             )
             print(f"Detected language: '{info.language}' with probability {info.language_probability:.2f}")
             transcribed_text = "".join(segment.text for segment in segments).strip()
-            
-            # Save to file and clipboard for consistency
-            with open("latest_transcription.txt", "w", encoding='utf-8') as f:
-                f.write(transcribed_text)
-            
+
+            if write_latest_file:
+                with open("latest_transcription.txt", "w", encoding='utf-8') as f:
+                    f.write(transcribed_text)
+
             print(f"Transcription complete: {transcribed_text}")
             return transcribed_text
-            
+
         except Exception as e:
             print(f"Error transcribing file: {e}")
             return f"Error during transcription: {str(e)}"
-        
-    
-    def transcribe_audio_data(self, audio_data, sample_rate=44100, channels=1):
+
+    def transcribe_audio_data(self, audio_data, sample_rate=44100, channels=1, max_duration_seconds=None):
         """
-        Transcribes raw 16-bit PCM audio data received as bytes from Unity.
+        Transcribes raw 16-bit PCM audio data received as bytes using a per-request
+        temporary WAV file so concurrent requests never overwrite each other.
         """
         if not audio_data:
             print("[STT] Empty audio buffer received; skipping transcription.")
             return ""
-
-        temp_filename = "temp_recording.wav"
 
         try:
             frame_rate = int(sample_rate)
@@ -133,18 +131,34 @@ class SpeechRecognizer:
         sample_width = 2  # 2 bytes for 16-bit signed PCM
         bytes_per_second = frame_rate * sample_width * num_channels
         duration_sec = len(audio_data) / float(bytes_per_second) if bytes_per_second > 0 else 0.0
+
+        if max_duration_seconds is not None and max_duration_seconds > 0 and duration_sec > max_duration_seconds:
+            raise ValueError(
+                f"Audio duration {duration_sec:.1f}s exceeds max allowed {max_duration_seconds:.1f}s"
+            )
+
         print(
             f"[STT] Writing {duration_sec:.2f}s of audio "
             f"({frame_rate}Hz, {num_channels}ch, {len(audio_data)} bytes)"
         )
 
-        # Create a valid WAV file from the raw PCM data
-        with wave.open(temp_filename, 'wb') as wf:
-            wf.setnchannels(num_channels)
-            wf.setsampwidth(sample_width)
-            wf.setframerate(frame_rate)
-            wf.writeframes(audio_data)
+        # Allocate a unique temp file per request and close it before passing to faster-whisper (Windows safe).
+        tmp = tempfile.NamedTemporaryFile(prefix="elysia_stt_", suffix=".wav", delete=False)
+        temp_path = tmp.name
+        tmp.close()
 
-        # Now we just call our existing transcribe_file method.
-        return self.transcribe_file(temp_filename)
+        try:
+            with wave.open(temp_path, 'wb') as wf:
+                wf.setnchannels(num_channels)
+                wf.setsampwidth(sample_width)
+                wf.setframerate(frame_rate)
+                wf.writeframes(audio_data)
+
+            return self.transcribe_file(temp_path, write_latest_file=False)
+        finally:
+            try:
+                if os.path.exists(temp_path):
+                    os.remove(temp_path)
+            except OSError as cleanup_err:
+                print(f"[STT] Warning: failed to remove temp WAV {temp_path}: {cleanup_err}")
 

@@ -124,12 +124,33 @@ public class ChatHistoryEvent
     public ChatHistoryItem[] messages;
 }
 
+[System.Serializable]
+public class ServerErrorEvent
+{
+    public string @event;       // "server_error"
+    public string code;         // e.g. "server_busy", "audio_too_long", "invalid_json"
+    public string message;
+    public string request_id;
+}
+
 public class ConnectionManager : MonoBehaviour
 {
-
-    [SerializeField] private string serverIp = "127.0.0.1"; 
+    [Header("Server Connection")]
+    [Tooltip("Optional full WebSocket URL (supports ws:// and wss://, e.g. wss://api.example.com/ws). If empty, falls back to ws://{serverIp}:{serverPort}.")]
+    [SerializeField] private string serverUrl = "";
+    [SerializeField] private string serverIp = "127.0.0.1";
     [SerializeField] private string serverPort = "8765";
+    [Tooltip("Optional access token matching ELYSIA_AUTH_TOKEN on the server (never commit real tokens to Git).")]
+    [SerializeField] private string authToken = "";
+    [SerializeField] private bool autoReconnect = true;
+    [SerializeField] private float initialReconnectDelaySeconds = 2f;
+    [SerializeField] private float maxReconnectDelaySeconds = 15f;
+
     WebSocket websocket;
+    private bool isShuttingDown = false;
+    private bool isConnecting = false;
+    private Coroutine reconnectCoroutine;
+    private float currentReconnectDelay = 2f;
 
     // --- Step 2: Add references for our new components ---
     public Animator characterAnimator; // This is the Animator component for the character
@@ -167,6 +188,7 @@ public class ConnectionManager : MonoBehaviour
     public event Action<string> OnAssistantMessageAdded;
     public event Action<ChatHistoryItem[]> OnChatHistoryLoaded;
     public event Action<string> OnEmptyTranscript;
+    public event Action<string, string> OnServerError;
 
     public void SetTtsEnabled(bool enabled)
     {
@@ -355,17 +377,67 @@ public class ConnectionManager : MonoBehaviour
         Debug.Log("[LLM] Sent set_llm: " + jsonMessage);
     }
 
+    private string ResolveWebSocketUrl()
+    {
+        if (!string.IsNullOrWhiteSpace(serverUrl))
+        {
+            return serverUrl.Trim();
+        }
+        return $"ws://{serverIp}:{serverPort}";
+    }
+
+    private void ScheduleReconnect()
+    {
+        if (isShuttingDown || !autoReconnect || !isActiveAndEnabled) return;
+        if (reconnectCoroutine != null) return;
+
+        reconnectCoroutine = StartCoroutine(ReconnectAfterDelay());
+    }
+
+    private IEnumerator ReconnectAfterDelay()
+    {
+        float delay = Mathf.Clamp(currentReconnectDelay, 1f, Mathf.Max(1f, maxReconnectDelaySeconds));
+        Debug.Log($"[WS] Reconnecting in {delay:F1}s...");
+        yield return new WaitForSecondsRealtime(delay);
+        reconnectCoroutine = null;
+
+        if (!isShuttingDown && isActiveAndEnabled && !IsConnected && !isConnecting)
+        {
+            currentReconnectDelay = Mathf.Min(delay * 2f, Mathf.Max(1f, maxReconnectDelaySeconds));
+            ConnectToServer();
+        }
+    }
+
     async void ConnectToServer()
     {
-        
-        string wsUrl = $"ws://{serverIp}:{serverPort}";
-        websocket = new WebSocket(wsUrl);
+        if (isShuttingDown || isConnecting) return;
+        isConnecting = true;
+
+        string wsUrl = ResolveWebSocketUrl();
+        Dictionary<string, string> headers = null;
+        if (!string.IsNullOrWhiteSpace(authToken))
+        {
+            headers = new Dictionary<string, string>
+            {
+                { "Authorization", "Bearer " + authToken.Trim() }
+            };
+        }
+
+        Debug.Log($"[WS] Connecting to {wsUrl} (auth={(headers != null ? "Bearer" : "none")})");
+        websocket = headers != null ? new WebSocket(wsUrl, headers) : new WebSocket(wsUrl);
 
         websocket.OnOpen += () =>
         {
             Debug.Log("[1] Connection open!");
             mainThreadActions.Enqueue(() =>
             {
+                isConnecting = false;
+                currentReconnectDelay = Mathf.Max(1f, initialReconnectDelaySeconds);
+                if (reconnectCoroutine != null)
+                {
+                    StopCoroutine(reconnectCoroutine);
+                    reconnectCoroutine = null;
+                }
                 OnConnectionStateChanged?.Invoke(true);
                 if (initialHistoryLimit > 0)
                 {
@@ -373,11 +445,27 @@ public class ConnectionManager : MonoBehaviour
                 }
             });
         };
-        websocket.OnError += (e) => { Debug.Log("[ERROR] " + e); };
+        websocket.OnError += (e) =>
+        {
+            Debug.Log("[ERROR] " + e);
+            mainThreadActions.Enqueue(() =>
+            {
+                isConnecting = false;
+                if (!IsConnected)
+                {
+                    ScheduleReconnect();
+                }
+            });
+        };
         websocket.OnClose += (e) =>
         {
             Debug.Log("[X] Connection closed! Code: " + e + " State: " + websocket.State);
-            mainThreadActions.Enqueue(() => OnConnectionStateChanged?.Invoke(false));
+            mainThreadActions.Enqueue(() =>
+            {
+                isConnecting = false;
+                OnConnectionStateChanged?.Invoke(false);
+                ScheduleReconnect();
+            });
         };
         websocket.OnMessage += (bytes) =>
         {
@@ -444,6 +532,14 @@ public class ConnectionManager : MonoBehaviour
                 string reason = emptyEvent?.reason ?? "unknown";
                 Debug.LogWarning($"[STT] Server returned empty transcript (reason={reason}).");
                 mainThreadActions.Enqueue(() => OnEmptyTranscript?.Invoke(reason));
+            }
+            else if (streamEvent.@event == "server_error")
+            {
+                ServerErrorEvent errEvent = JsonUtility.FromJson<ServerErrorEvent>(jsonString);
+                string code = errEvent?.code ?? "unknown";
+                string msg = errEvent?.message ?? "伺服器暫時無法處理請求";
+                Debug.LogWarning($"[SERVER_ERROR] code={code} req={errEvent?.request_id} msg={msg}");
+                mainThreadActions.Enqueue(() => OnServerError?.Invoke(code, msg));
             }
             else
             {
@@ -544,6 +640,12 @@ public class ConnectionManager : MonoBehaviour
 
     private async void OnApplicationQuit()
     {
+        isShuttingDown = true;
+        if (reconnectCoroutine != null)
+        {
+            StopCoroutine(reconnectCoroutine);
+            reconnectCoroutine = null;
+        }
         micRecorder.Cancel();
         Debug.Log("[X] OnApplicationQuit closing websocket. Current state: " + (websocket != null ? websocket.State.ToString() : "null"));
         if (websocket != null) { await websocket.Close(); }
@@ -551,6 +653,12 @@ public class ConnectionManager : MonoBehaviour
 
     private async void OnDisable()
     {
+        isShuttingDown = true;
+        if (reconnectCoroutine != null)
+        {
+            StopCoroutine(reconnectCoroutine);
+            reconnectCoroutine = null;
+        }
         micRecorder.Cancel();
         if (websocket != null)
         {

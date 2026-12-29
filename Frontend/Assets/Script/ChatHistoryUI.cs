@@ -102,6 +102,7 @@ public class ChatHistoryUI : MonoBehaviour
             connectionManager.OnAssistantMessageAdded += HandleAssistantMessageAdded;
             connectionManager.OnTurnSubmitted += HandleTurnSubmitted;
             connectionManager.OnEmptyTranscript += HandleEmptyTranscript;
+            connectionManager.OnServerError += HandleServerError;
             connectionManager.OnTtsEnabledChanged += HandleTtsEnabledChanged;
         }
 
@@ -138,6 +139,7 @@ public class ChatHistoryUI : MonoBehaviour
             connectionManager.OnAssistantMessageAdded -= HandleAssistantMessageAdded;
             connectionManager.OnTurnSubmitted -= HandleTurnSubmitted;
             connectionManager.OnEmptyTranscript -= HandleEmptyTranscript;
+            connectionManager.OnServerError -= HandleServerError;
             connectionManager.OnTtsEnabledChanged -= HandleTtsEnabledChanged;
         }
 
@@ -298,6 +300,12 @@ public class ChatHistoryUI : MonoBehaviour
     {
         isWaitingReply = false;
         UpdateStatusLabel(connectionManager != null && connectionManager.IsConnected ? "已連線" : "已斷線");
+    }
+
+    private void HandleServerError(string code, string message)
+    {
+        isWaitingReply = false;
+        UpdateStatusLabel(string.IsNullOrWhiteSpace(message) ? "伺服器忙碌中" : message);
     }
 
     private void HandleChatHistoryLoaded(ChatHistoryItem[] items)

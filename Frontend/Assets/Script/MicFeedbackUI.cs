@@ -65,6 +65,7 @@ public class MicFeedbackUI : MonoBehaviour
             connectionManager.OnTurnSubmitted += HandleTurnSubmitted;
             connectionManager.OnAssistantMessageAdded += HandleAssistantMessageAdded;
             connectionManager.OnEmptyTranscript += HandleEmptyTranscript;
+            connectionManager.OnServerError += HandleServerError;
         }
 
         ApplyTheme(activeTheme);
@@ -79,6 +80,7 @@ public class MicFeedbackUI : MonoBehaviour
             connectionManager.OnTurnSubmitted -= HandleTurnSubmitted;
             connectionManager.OnAssistantMessageAdded -= HandleAssistantMessageAdded;
             connectionManager.OnEmptyTranscript -= HandleEmptyTranscript;
+            connectionManager.OnServerError -= HandleServerError;
         }
     }
 
@@ -178,6 +180,14 @@ public class MicFeedbackUI : MonoBehaviour
         string msg = reason == "empty_audio"
             ? "錄音太短，請再按一次"
             : "沒聽到聲音，請再說一次";
+        SetStatusPill(true, showWaveBars: false, msg, WarningBadgeColor);
+    }
+
+    private void HandleServerError(string code, string message)
+    {
+        isWaitingProcessing = false;
+        noticeTimer = emptyNoticeDurationSeconds;
+        string msg = string.IsNullOrWhiteSpace(message) ? "伺服器暫時忙碌，請稍候" : message;
         SetStatusPill(true, showWaveBars: false, msg, WarningBadgeColor);
     }
 
