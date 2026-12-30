@@ -55,6 +55,28 @@ venv/
 /[Ff]rontend/[Aa]ssets/MMD4Mecanim/Plugins/**/*.dylib
 
 # =========================
+# LOCAL COPYRIGHTED AVATAR / VOICE ASSETS (DO NOT COMMIT)
+# =========================
+/[Ff]rontend/[Aa]ssets/Cyrene/
+/[Ff]rontend/[Aa]ssets/Cyrene.meta
+/[Ff]rontend/[Aa]ssets/Cyrene.fbx
+/[Ff]rontend/[Aa]ssets/Cyrene.fbx.meta
+/[Ff]rontend/[Aa]ssets/Elysia/
+/[Ff]rontend/[Aa]ssets/Elysia.meta
+/[Ff]rontend/[Aa]ssets/Elysia(Original MMD model)/
+/[Ff]rontend/[Aa]ssets/Elysia(Original MMD model).meta
+/[Ff]rontend/[Aa]ssets/MMD4Mecanim/
+/[Ff]rontend/[Aa]ssets/MMD4Mecanim.meta
+/[Bb]ackend/core/Ely1.wav
+
+# =========================
+# LOCAL DEBUG / CERTS / SOCIAL MEDIA EXPORTS
+# =========================
+/.dbg/
+/core/certificates/
+/VideoForSocial/
+
+# =========================
 # REPOMIX & AI EXPORTS
 # =========================
 repomix-output.xml
