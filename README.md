@@ -66,7 +66,7 @@ To get a local copy up and running, follow these steps.
 
 ### Installation & Configuration
 
-1.  Clone the repo (ensure you have Git LFS installed):
+1.  Clone the repo:
     ```sh
     git clone https://github.com/Yau0608/Project-Elysia.git
     ```
@@ -78,7 +78,10 @@ To get a local copy up and running, follow these steps.
     ```
 3.  Copy `.env.example` to `.env` and fill in your local LLM settings such as `OPENAI_COMPAT_API_KEY`, `OPENAI_COMPAT_BASE_URL`, and `OPENAI_COMPAT_MODEL`.
 4.  Review `Backend/core/config.py` for shared TTS settings such as `TTS_ACTIVE_VOICE` and `TTS_VOICE_PRESETS`. This file is tracked in git and owns the shared voice/model configuration.
-5.  Open the Unity project folder and configure the `ConnectionManager` component with the correct scene references.
+5.  Open the `Frontend/` Unity project folder and load **`Assets/Scenes/DemoVRMScene.unity`** — this scene comes pre-wired with the included copyright-safe `DemoAvatar.vrm` and the full chat/voice UI so you can run it out of the box.
+
+> **Avatar & Voice Assets Notice (Bring Your Own Avatar):**
+> Third-party copyrighted 3D models (e.g. HoYoverse / Honkai: Star Rail assets) and trained GPT-SoVITS voice weights are **not** distributed in this repository. Use `DemoVRMScene.unity` (`DemoAvatar.vrm`) to test right away, or import your own `.vrm` avatar and local GPT-SoVITS reference audio/weights in `Backend/core/config.py`. (`CyreneScene.unity` is a local development scene placeholder.)
 
 ### Running the Application
 
